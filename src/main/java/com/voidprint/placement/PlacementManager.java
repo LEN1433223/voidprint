@@ -164,15 +164,8 @@ public final class PlacementManager {
             }
         }
 
-        PlacementJob job = new PlacementJob(level, blueprint, anchor, normalizedRotation, transform,
-                player.getUUID(), player.getGameProfile().getName(), stele);
-        JOBS.add(job);
-        if (stele != null) {
-            BuildJournal.put(level.getServer(),
-                    new BuildJournal.Entry(blueprint.id(), anchor.immutable(), normalizedRotation,
-                            player.getUUID(), player.getGameProfile().getName(), stele.immutable(),
-                            level.dimension().location().toString()));
-        }
+        startInternal(level, player.getUUID(), player.getGameProfile().getName(),
+                blueprint, anchor, normalizedRotation, transform, stele);
         player.displayClientMessage(Component.translatable("message.voidprint.job_started",
                 blueprint.displayName(), blueprint.blockCount()), false);
         return true;
@@ -184,6 +177,22 @@ public final class PlacementManager {
      * <p>已经建好的同款建筑不算障碍（重跑是幂等的）；别人建的建筑、山体才会被计入。
      * 超过阈值就拒绝动手，避免把别人的建筑铲平。
      */
+    /**
+     * 真正创建并登记一个作业（不做提示、不重复校验）：作业已在 {@code JOBS} 与 {@code BuildJournal} 里。
+     * 供命令、续建与无头冒烟测试复用。
+     */
+    public static PlacementJob startInternal(ServerLevel level, UUID ownerId, String ownerName, Blueprint blueprint,
+                                      BlockPos anchor, int rotation, BlueprintTransform transform, BlockPos stele) {
+        PlacementJob job = new PlacementJob(level, blueprint, anchor, rotation, transform,
+                ownerId, ownerName, stele);
+        JOBS.add(job);
+        if (stele != null) {
+            BuildJournal.put(level.getServer(),
+                    new BuildJournal.Entry(blueprint.id(), anchor.immutable(), rotation,
+                            ownerId, ownerName, stele.immutable(), level.dimension().location().toString()));
+        }
+        return job;
+    }
     private static int countObstruction(ServerLevel level, BlueprintTransform transform, Blueprint blueprint) {
         int step = Math.max(1, blueprint.blockCount() / 4096);
         BlockState[] states = new BlockState[blueprint.palette().size()];
@@ -243,18 +252,35 @@ public final class PlacementManager {
             }
         }
         tickCounter++;
+        // 多人服务器：所有作业共享同一份每 tick 预算，避免 N 个作业各吃 msPerTick 把主线程拖垮；
+        // 起始作业按 tickCounter 轮转，预算用完时不会有作业被永久饿死。
+        long deadlineNanos = System.nanoTime() + ServerConfig.msPerTick() * 1_000_000L;
+        int blocksBudget = ServerConfig.maxBlocksPerTick();
+        int jobCount = JOBS.size();
+        List<PlacementJob> order = new ArrayList<>(jobCount);
+        int startIndex = jobCount == 0 ? 0 : (int) (tickCounter % jobCount);
+        for (int i = 0; i < jobCount; i++) {
+            order.add(JOBS.get((startIndex + i) % jobCount));
+        }
         List<PlacementJob> finished = new ArrayList<>();
-        for (PlacementJob job : JOBS) {
+        for (PlacementJob job : order) {
+            long remainingNanos = deadlineNanos - System.nanoTime();
+            int millis = (int) Math.max(0L, remainingNanos / 1_000_000L);
+            int share = Math.max(64, blocksBudget / Math.max(1, jobCount));
+            if (millis <= 0 || share <= 0 || blocksBudget <= 0) {
+                break;
+            }
             int before = job.workDone();
             boolean done;
             try {
-                done = job.tick(ServerConfig.msPerTick(), ServerConfig.maxBlocksPerTick());
+                done = job.tick(millis, share);
             } catch (RuntimeException ex) {
                 com.voidprint.Voidprint.LOGGER.error("Placement job for {} failed", job.ownerName(), ex);
                 job.cancel();
                 done = true;
             }
             job.noteProgress(before);
+            blocksBudget -= Math.max(0, job.workDone() - before);
             if (!done && job.stalledTicks() > ServerConfig.stallTimeoutTicks()) {
                 com.voidprint.Voidprint.LOGGER.warn("[placement] job for {} stalled for {} ticks, cancelling",
                         job.ownerName(), job.stalledTicks());

@@ -57,6 +57,15 @@ Minecraft **1.21.1** · NeoForge **21.1.249** · Java **21**
 - `.bp` 升级到 v2（明文头 + 同格式 deflate 负载），v1 文件仍可读，`gradlew convertBlueprints` 可批量升级；
 - 成型额外内存有界（变更缓冲 64 section 刷一次、区块票据 = 占地列数），主要开销来自被加载的区块。
 
+
+## 专用服务器 / 多人
+
+- 客户端类在 `DEDICATED_SERVER` 不可加载（`@OnlyIn` / `Dist.CLIENT` 订阅），网络只有 serverbound 成型包且回主线程处理；
+- 所有作业共享一份每 tick 预算（`msPerTick` 8 ms / `maxBlocksPerTick` 16000），起始作业轮转，避免多作业叠加拖垮 tick；
+- 并发上限 `maxConcurrentJobs`（1–8）、单玩家单作业、按石碑+包围盒占位、覆盖保护、`autoPauseOnLag`、离线续建；
+- 自带无头冒烟测试：`echo smoke > run\voidprint-smoke.flag` 后 `gradlew runServer`，
+  依次校验侧别隔离、v2 蓝图读取、占位语义、两个并发作业同时推进、取消后清理，最后输出 `[smoke] PASS`。
+
 ## 质量门
 
 - `gradlew verifyCore`：蓝图格式往返 / 旋转 / 锚点 / 损坏文件拒绝 / 石碑清单 → PASSED

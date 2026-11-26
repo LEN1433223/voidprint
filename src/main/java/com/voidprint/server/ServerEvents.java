@@ -34,6 +34,7 @@ public final class ServerEvents {
 
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
+        MultiplayerSmoke.maybeRun(event.getServer());
         logBuild();
         Voidprint.LOGGER.info("Voidprint ready: blueprint placement engine armed");
         for (var level : event.getServer().getAllLevels()) {

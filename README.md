@@ -284,6 +284,70 @@ com.voidprint
 ```
 
 
+
+## 多人服务器（无头专用服务器）
+
+**服务端只跑逻辑，客户端类在服务端不可加载**（`ClientEvents`/`StelePreview`/`SteleScreen` 等均为
+`@EventBusSubscriber(value = Dist.CLIENT)` 或 `@OnlyIn(Dist.CLIENT)`，`RuntimeDistCleaner` 会拒绝在
+`DEDICATED_SERVER` 加载它们）。网络只有一个 serverbound 包（面板"成型"），handler 走
+`context.enqueueWork` 回主线程，且**重新校验**玩家权限、方块是否为石碑、蓝图是否存在、区块是否加载。
+
+### 并发与公平
+
+| 机制 | 行为 |
+|---|---|
+| 权限 | `requirePermission`（默认 true）要求 `hasPermissions(2)` |
+| 单玩家 | 同一玩家同时只能有一个作业（重复点击给"正在建造"） |
+| 全局并发 | `maxConcurrentJobs`（默认 1，可调到 8） |
+| 占位 | 按「石碑方块 + 包围盒」登记，重叠作业直接被拒（提示冲突石碑坐标） |
+| 覆盖保护 | 抽样 4096 格，与蓝图不一致的方块超过 `overwriteThresholdPercent` 就拒绝，避免铲平别人的建筑 |
+| 每 tick 预算 | **所有作业共享一份** `msPerTick`（默认 8 ms）+ `maxBlocksPerTick`（默认 16000）；起始作业按 tick 轮转，预算耗尽时不会被饿死 |
+| 卡顿保护 | `autoPauseOnLag` + `tpsFloor`（默认 19.0）：TPS 掉到阈值以下就暂停推进 |
+| 离线 | `continueWhenOwnerOffline`（默认 true）：玩家下线作业继续；进度消息只发给在线 owner |
+| 进度提示 | action bar，每 10 tick 一次，不刷聊天栏 |
+| 区块同步 | 作业完成/取消后按区块重发给**追踪该区块的所有玩家**，不是只发给 owner |
+| 重启 | 每个作业写一条 `BuildJournal` 记录，启动时全部恢复（实测两个并发作业重启后都被 resume） |
+
+### 无头冒烟测试
+
+```bat
+echo smoke > run\voidprint-smoke.flag
+gradlew.bat runServer
+```
+
+标记文件存在时，服务器启动后会自己跑一遍多人场景检查，然后 `halt`：
+
+```
+[smoke] ok   running on a dedicated (headless) server
+[smoke] ok   client-only classes are not loadable on the dedicated server
+[smoke] ok   v2 header readable on server
+[smoke] ok   v2 payload readable on server
+[smoke] ok   metadata path does not keep section data
+[smoke] ok   ritual:sanctum void dimension is available
+[smoke] ok   blueprint loaded for the smoke jobs
+[smoke] ok   previous jobs/journal cleared
+[smoke] ok   first claim accepted
+[smoke] ok   duplicate claim on the same stele is rejected
+[smoke] ok   overlapping claim is rejected
+[smoke] ok   disjoint claim accepted
+[smoke] ok   two jobs registered concurrently
+[smoke] ok   both jobs advanced: A=348 B=868 blocks processed
+[smoke] ok   jobs cleared after cancel
+[smoke] ok   claims released after cancel
+[smoke] PASS headless multiplayer smoke test
+```
+
+### 多人服推荐配置
+
+```toml
+# config/voidprint-server.toml
+msPerTick = 8              # 所有作业共享的每 tick 时间预算
+maxBlocksPerTick = 16000
+maxConcurrentJobs = 1      # 大型建筑建议保持 1；小建筑可 2–3
+tpsFloor = 19.0            # 低于此 TPS 自动暂停推进
+requirePermission = true   # 只有 OP 能成型
+```
+
 ## 内存占用
 
 蓝图**不做数据级缓存**：只在真正要用的时候读一次，用完由调用方丢弃。
