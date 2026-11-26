@@ -40,7 +40,9 @@ public final class MemoryReport {
 
         for (String id : ids) {
             long start = usedMegabytes(runtime);
+            long t0 = System.nanoTime();
             Blueprint blueprint = peekMode ? BlueprintLibrary.peek(id) : BlueprintLibrary.get(id);
+            long loadMillis = (System.nanoTime() - t0) / 1_000_000L;
             long end = usedMegabytes(runtime);
             if (blueprint == null) {
                 System.out.printf(Locale.ROOT, "  %-18s FAILED to load%n", id);
@@ -66,9 +68,9 @@ public final class MemoryReport {
             blockRefs += paletteEntries;
             sectionCount += sections;
             System.out.printf(Locale.ROOT,
-                    "  %-18s %4dx%3dx%3d  sections=%-6d palette=%-3d sectionData=%7.2fMB  heapDelta=%3dMB%n",
+                    "  %-18s %4dx%3dx%3d  sections=%-6d palette=%-3d sectionData=%7.2fMB  heapDelta=%3dMB  load=%4dms%n",
                     id, blueprint.sizeX(), blueprint.sizeY(), blueprint.sizeZ(), sections,
-                    paletteEntries, dataBytes / 1048576.0, Math.max(0, end - start));
+                    paletteEntries, dataBytes / 1048576.0, Math.max(0, end - start), loadMillis);
         }
 
         System.gc();
