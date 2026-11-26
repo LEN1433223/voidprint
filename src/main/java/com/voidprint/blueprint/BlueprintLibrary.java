@@ -101,6 +101,20 @@ public final class BlueprintLibrary {
         return loaded;
     }
 
+    /**
+     * 只读不入缓存：给"启动自检"这类一次性用途用，读完即可被 GC 回收。
+     */
+    public static Blueprint peek(String id) {
+        if (id == null || id.isEmpty()) {
+            return null;
+        }
+        String safeId = id.replaceAll("[^a-z0-9_.\\-]", "");
+        if (!safeId.equals(id)) {
+            return null;
+        }
+        return load(safeId);
+    }
+
     private static Blueprint load(String id) {
         Path configured = configDirectory().resolve(id + ".bp");
         if (Files.isRegularFile(configured)) {

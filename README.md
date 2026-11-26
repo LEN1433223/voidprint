@@ -281,6 +281,41 @@ com.voidprint
 └─ tools/          NBT/Anvil 读取、提取器、批量提取、探针、verifySteles、newStele
 ```
 
+
+## 内存占用
+
+蓝图是**按需加载 + 永久缓存**的（`BlueprintLibrary` 的 `ConcurrentHashMap`），所以内存开销分两段看：
+
+| 阶段 | 常驻内存 | 说明 |
+|---|---|---|
+| 刚启动、没用过任何石碑 | **≈ 0 MB** | 启动自检 `SteleRegistry.validate()` 用 `BlueprintLibrary.peek()`（只读不入缓存），读完即被 GC 回收 |
+| 用过一次某座石碑后 | 该蓝图 **1.9–6.1 MB** | 面板预览 / 成型时 `get()` 加载并缓存 |
+| 八座石碑全用过 | **27.8 MB** section 数据，**≈ 41 MB** 堆 | 实测（见下表） |
+
+实测（`gradlew memoryReport`，`-Xmx2G`，全部 8 份蓝图）：
+
+```
+abyss_tower      256x222x280  sections= 990  palette=91  sectionData= 1.94MB
+aurea            231x384x228  sections=1305  palette=52  sectionData= 2.55MB
+aurora_sanctum   555x372x207  sections=3103  palette=34  sectionData= 6.12MB
+ivory_codex      389x373x 98  sections=1869  palette=39  sectionData= 3.47MB
+lilac_sanctum    479x362x 67  sections=2286  palette=67  sectionData= 4.59MB
+moon_porcelain   279x370x133  sections=1511  palette=30  sectionData= 2.95MB
+pyre_offering    223x347x183  sections=1232  palette=20  sectionData= 2.41MB
+zenith_crown     333x413x321  sections=1935  palette=28  sectionData= 3.77MB
+总计：14231 个非空 section，27.80 MB long[] 负载，361 个调色板条目，堆 ≈ +41MB
+```
+
+- 存储效率：每个 16³ section 用 4–6 bit/格（**93% 的 section 只需 4 bit**，因为单节内不同方块状态 ≤16 种），比按 `BlockState` 数组存（8 字节/格）省 16–32 倍；
+- 释放：`/voidprint reload` 会 `clearCache()`，旧蓝图可被 GC 回收；
+- 成型过程的额外开销是**有界**的，不随建筑体积线性增长：
+  `pendingChanges` 超过 64 个 section 就立刻刷包（每节 ≤4096 个 short），区块票据最多 = 占地区块列数（万物成灰 1296 个 long）；
+- 真正吃内存的是**成型时被加载的区块本身**：563×563 的建筑要拉 1296 个区块列（空域里因为 section 大多是空气会小很多；普通地形世界每列几百 KB 量级）。
+  所以服务端建议 `-Xmx`：小服 2G 够用；要一次成型 300 万格以上、又建在有地形的维度，建议 3–4G。
+
+自测命令：`gradlew.bat memoryReport`（缓存模式，看"八座全用过"的常驻）、
+`gradlew.bat memoryReport -Ppeek=true`（只读模式，看"刚启动"的常驻）。
+
 ## 性能
 
 3,814,681 方块在专用服务器（虚空世界、8ms/tick 预算）一次到底：**12.7 秒**，平均 tick 3.72 ms，

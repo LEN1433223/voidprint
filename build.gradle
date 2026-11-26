@@ -97,6 +97,20 @@ tasks.register('extractBlueprint', JavaExec) {
     }
 }
 
+// 内存报告：按启动流程加载全部内置蓝图，统计常驻 section 数据与堆占用
+tasks.register('memoryReport', JavaExec) {
+    group = 'voidprint'
+    description = 'Load every bundled blueprint and report resident section payload and heap usage.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass.set('com.voidprint.tools.MemoryReport')
+    jvmArgs '-Xmx2G', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Dfile.encoding=UTF-8'
+    doFirst {
+        if (project.properties.get('peek')) {
+            args = ['--peek']
+        }
+    }
+}
+
 // 蓝图正面剖面：看每层中列的最外层实心格（用于挑选镶嵌位置）
 tasks.register('scanBlueprint', JavaExec) {
     group = 'voidprint'

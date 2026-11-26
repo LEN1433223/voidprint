@@ -48,6 +48,14 @@ Minecraft **1.21.1** · NeoForge **21.1.249** · Java **21**
 - 命令：`/voidprint list|place|cancel|status|steles|audit|resync|reload`；
 - 配置 `config/voidprint-server.toml`（`maxBlocksPerPlacement`、`placeMode`、`overwriteGuard` 等；区块列上限按 `max(配置, 4096)` 兜底，随模组发布的蓝图开箱可用）。
 
+
+## 内存
+
+- 蓝图按需加载并缓存：没用过石碑时 ≈ 0 MB；八座全用过约 **27.8 MB** section 数据 / **≈41 MB** 堆；
+- 启动自检改为只读不入缓存（`BlueprintLibrary.peek`），空闲服务器不再常驻全部蓝图；
+- 成型过程额外内存有界（变更缓冲 64 section 刷一次、区块票据 = 占地列数），主要开销来自被加载的区块；
+- 自测：`gradlew memoryReport` / `-Ppeek=true`。
+
 ## 质量门
 
 - `gradlew verifyCore`：蓝图格式往返 / 旋转 / 锚点 / 损坏文件拒绝 / 石碑清单 → PASSED

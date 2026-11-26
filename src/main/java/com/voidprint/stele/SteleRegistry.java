@@ -107,7 +107,7 @@ public final class SteleRegistry {
     public static int validate() {
         List<String> missing = new ArrayList<>();
         for (SteleSpec spec : specs()) {
-            Blueprint blueprint = BlueprintLibrary.get(spec.blueprintId());
+            Blueprint blueprint = BlueprintLibrary.peek(spec.blueprintId());
             if (blueprint == null) {
                 missing.add(spec.blockId() + " → " + spec.blueprintId());
                 Voidprint.LOGGER.warn("[stele] {} ({}) has no blueprint '{}' — the panel will disable both buttons",
