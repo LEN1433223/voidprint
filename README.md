@@ -284,13 +284,15 @@ com.voidprint
 
 ## 内存占用
 
-蓝图是**按需加载 + 永久缓存**的（`BlueprintLibrary` 的 `ConcurrentHashMap`），所以内存开销分两段看：
+蓝图是**按需加载 + 软引用缓存**的（`BlueprintLibrary` 的 `ConcurrentHashMap<String, SoftReference<Blueprint>>`）：
+内存宽裕时直接命中缓存，JVM 判断内存吃紧时可以自行回收，下次用到再从 jar 解压。所以内存开销分三段看：
 
 | 阶段 | 常驻内存 | 说明 |
 |---|---|---|
 | 刚启动、没用过任何石碑 | **≈ 0 MB** | 启动自检 `SteleRegistry.validate()` 用 `BlueprintLibrary.peek()`（只读不入缓存），读完即被 GC 回收 |
-| 用过一次某座石碑后 | 该蓝图 **1.9–6.1 MB** | 面板预览 / 成型时 `get()` 加载并缓存 |
-| 八座石碑全用过 | **27.8 MB** section 数据，**≈ 41 MB** 堆 | 实测（见下表） |
+| 用过一次某座石碑后 | 该蓝图 **1.9–6.1 MB** | 面板预览 / 成型时 `get()` 加载进软引用缓存 |
+| 八座石碑全用过（堆宽裕） | **27.8 MB** section 数据，**≈ 41 MB** 堆 | 软引用被保留，命中零开销 |
+| JVM 内存吃紧 / 手动 GC | **回落到 ≈ 0** | 软引用被回收；正在成型的作业自己持有强引用，不会被打断 |
 
 实测（`gradlew memoryReport`，`-Xmx2G`，全部 8 份蓝图）：
 
@@ -307,7 +309,10 @@ zenith_crown     333x413x321  sections=1935  palette=28  sectionData= 3.77MB
 ```
 
 - 存储效率：每个 16³ section 用 4–6 bit/格（**93% 的 section 只需 4 bit**，因为单节内不同方块状态 ≤16 种），比按 `BlockState` 数组存（8 字节/格）省 16–32 倍；
-- 释放：`/voidprint reload` 会 `clearCache()`，旧蓝图可被 GC 回收；
+- 释放：`/voidprint reload` 立即 `clearCache()`，并回报 `was N/M resident`；
+- 实测（`gradlew memoryReport`）：正常堆下 8 份全在，GC 后 `resident=8/8`、堆 44 MB；
+  加 `-Psoft`（`-XX:SoftRefLRUPolicyMSPerMB=0`）模拟内存压力后 `resident=0/8`、堆回落到 13 MB，
+  说明软缓存**确实可被回收**，不是隐性泄漏；
 - 成型过程的额外开销是**有界**的，不随建筑体积线性增长：
   `pendingChanges` 超过 64 个 section 就立刻刷包（每节 ≤4096 个 short），区块票据最多 = 占地区块列数（万物成灰 1296 个 long）；
 - 真正吃内存的是**成型时被加载的区块本身**：563×563 的建筑要拉 1296 个区块列（空域里因为 section 大多是空气会小很多；普通地形世界每列几百 KB 量级）。

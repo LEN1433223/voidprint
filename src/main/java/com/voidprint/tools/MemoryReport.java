@@ -94,8 +94,22 @@ public final class MemoryReport {
         System.gc();
         Thread.sleep(300);
         long cachedEnd = usedMegabytes(runtime);
-        System.out.printf(Locale.ROOT, "  second load (cache hit)  : %dMB -> %dMB (delta %dMB)%n",
-                cachedStart, cachedEnd, cachedEnd - cachedStart);
+        System.out.printf(Locale.ROOT, "  soft cache resident      : %d/%d blueprints, %d entries%n",
+                BlueprintLibrary.residentCount(), ids.size(), BlueprintLibrary.cachedCount());
+
+        // 再压一次 GC：配合 -Psoft（-XX:SoftRefLRUPolicyMSPerMB=0）可看到软引用被回收后的回落
+        for (int i = 0; i < 3; i++) {
+            System.gc();
+            Thread.sleep(120);
+        }
+        long afterSoftGc = usedMegabytes(runtime);
+        System.out.printf(Locale.ROOT, "  after forced GC          : %dMB, resident=%d/%d, entries=%d%n",
+                afterSoftGc, BlueprintLibrary.residentCount(), ids.size(), BlueprintLibrary.cachedCount());
+        BlueprintLibrary.clearCache();
+        System.gc();
+        Thread.sleep(200);
+        System.out.printf(Locale.ROOT, "  after clearCache()       : %dMB, resident=%d, entries=%d%n",
+                usedMegabytes(runtime), BlueprintLibrary.residentCount(), BlueprintLibrary.cachedCount());
     }
 
     private static long usedMegabytes(Runtime runtime) {

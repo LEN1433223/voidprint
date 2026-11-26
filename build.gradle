@@ -108,6 +108,10 @@ tasks.register('memoryReport', JavaExec) {
         if (project.properties.get('peek')) {
             args = ['--peek']
         }
+        if (project.properties.get('soft')) {
+            // 让软引用在 GC 时立即被回收，便于验证软缓存确实可释放
+            jvmArgs '-XX:SoftRefLRUPolicyMSPerMB=0'
+        }
     }
 }
 
