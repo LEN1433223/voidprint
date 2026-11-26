@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "down": "voidprint:block/curse_stele_top",
+    "up": "voidprint:block/curse_stele_top",
+    "north": "voidprint:block/curse_stele_front",
+    "south": "voidprint:block/curse_stele_side",
+    "east": "voidprint:block/curse_stele_side",
+    "west": "voidprint:block/curse_stele_side",
+    "particle": "voidprint:block/curse_stele_side"
+  }
+}

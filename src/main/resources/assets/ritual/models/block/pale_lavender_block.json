@@ -1,0 +1,79 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "ritual:block/pale_lavender_block",
+    "wall": "ritual:block/pale_lavender_block"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "down": {
+          "texture": "#wall",
+          "cullface": "down",
+          "neoforge_data": {
+            "color": "ffe4d8d8",
+            "sky_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "up": {
+          "texture": "#wall",
+          "cullface": "up",
+          "neoforge_data": {
+            "color": "ffffffff",
+            "sky_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "north": {
+          "texture": "#wall",
+          "cullface": "north",
+          "neoforge_data": {
+            "color": "fff1e9ed",
+            "sky_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "south": {
+          "texture": "#wall",
+          "cullface": "south",
+          "neoforge_data": {
+            "color": "fff1e9ed",
+            "sky_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "west": {
+          "texture": "#wall",
+          "cullface": "west",
+          "neoforge_data": {
+            "color": "fff8eeee",
+            "sky_light": 15,
+            "ambient_occlusion": false
+          }
+        },
+        "east": {
+          "texture": "#wall",
+          "cullface": "east",
+          "neoforge_data": {
+            "color": "fff8eeee",
+            "sky_light": 15,
+            "ambient_occlusion": false
+          }
+        }
+      },
+      "shade": false
+    }
+  ]
+}

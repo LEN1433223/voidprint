@@ -1,0 +1,10 @@
+* text=auto eol=lf
+
+# binary assets
+*.png binary
+*.jar binary
+*.bp binary
+*.zip binary
+*.mca binary
+*.dat binary
+*.nbt binary

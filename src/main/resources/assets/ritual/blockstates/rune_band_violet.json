@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "ritual:block/rune_band_violet",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "ritual:block/rune_band_violet"
+    },
+    "axis=z": {
+      "model": "ritual:block/rune_band_violet",
+      "x": 90
+    }
+  }
+}

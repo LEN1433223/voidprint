@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "ritual:block/light_beam_block"
+    }
+  }
+}

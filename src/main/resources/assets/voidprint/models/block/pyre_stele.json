@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "down": "voidprint:block/pyre_stele_top",
+    "up": "voidprint:block/pyre_stele_top",
+    "north": "voidprint:block/pyre_stele_front",
+    "south": "voidprint:block/pyre_stele_side",
+    "east": "voidprint:block/pyre_stele_side",
+    "west": "voidprint:block/pyre_stele_side",
+    "particle": "voidprint:block/pyre_stele_side"
+  }
+}

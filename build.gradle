@@ -1,0 +1,252 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.144'
+    id 'idea'
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = project.neo_version
+    runs {
+        client {
+            client()
+            // 调试用：-PquickPlay=demo 让客户端直接进入 run/saves/demo 世界（自动化截图/验证）
+            def quickPlay = project.findProperty('quickPlay')
+            if (quickPlay) {
+                programArgument("--quickPlaySingleplayer=${quickPlay}")
+            }
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+        data {
+            data()
+        }
+    }
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+// runData 输出挂进资源源集，随 jar 打包（勿手动改 generated 文件）。
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+// 只在 neoforge.mods.toml 上做占位符展开，其它资源文件原样复制。
+// 注意：expand 底层是 Groovy 模板引擎，会把它看到的任何“美元号+花括号”片段
+// 当作表达式求值——资源文件里出现非占位符的该类写法会让构建以模板解析失败报错。
+processResources {
+    // 占位符来自 gradle.properties；把用到的属性登记成输入，改属性才会真正重新生成 toml。
+    inputs.properties(project.properties.findAll { key, value ->
+        key.startsWith('mod_') || key.endsWith('_version_range') || key == 'neo_version'
+    })
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand project.properties
+    }
+}
+
+// 源码里有中文注释/字符串，必须显式钉 UTF-8，避免 Windows 默认 GBK 编译乱码。
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+tasks.withType(ProcessResources).configureEach {
+    filteringCharset = 'UTF-8'
+}
+
+// 离线提取蓝图：./gradlew extractBlueprint -Pextract.save="D:\...\Java 1.21.1 地图存档.zip"
+// 校验已有蓝图：  ./gradlew extractBlueprint -Pextract.verify="src/main/resources/data/voidprint/blueprints/aurora_sanctum.bp"
+tasks.register('extractBlueprint', JavaExec) {
+    group = 'voidprint'
+    description = 'Extract a Voidprint .bp blueprint from an Anvil world (zip or directory).'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass.set('com.voidprint.tools.BlueprintExtractor')
+    jvmArgs '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Dfile.encoding=UTF-8'
+    doFirst {
+        def props = project.properties
+        def verify = props.get('extract.verify')
+        if (verify) {
+            args = ['--verify', verify]
+            return
+        }
+        def save = props.get('extract.save')
+        if (!save) {
+            throw new GradleException('missing -Pextract.save=<world zip or directory>')
+        }
+        args = [
+                '--save', save,
+                '--id', props.get('extract.id', 'aurora_sanctum'),
+                '--name', props.get('extract.name', 'Blueprint'),
+                '--out', props.get('extract.out', file('src/main/resources/data/voidprint/blueprints').absolutePath),
+                '--expect-blocks', props.get('extract.expectBlocks', '3814681'),
+                '--expect-dims', props.get('extract.expectDims', '555x372x207')
+        ]
+        if (props.get('extract.clip')) {
+            args += ['--clip', props.get('extract.clip')]
+        }
+    }
+}
+
+// 蓝图正面剖面：看每层中列的最外层实心格（用于挑选镶嵌位置）
+tasks.register('scanBlueprint', JavaExec) {
+    group = 'voidprint'
+    description = 'Print the front-surface profile of a blueprint (center columns, per layer).'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass.set('com.voidprint.tools.InlayStone')
+    jvmArgs '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Dfile.encoding=UTF-8'
+    doFirst {
+        def props = project.properties
+        if (!props.get('bp')) {
+            throw new GradleException('missing -Pbp=<blueprint id>')
+        }
+        args = ['--scan', '--id', props.get('bp'), '--y', props.get('y', '14')]
+        if (props.get('side')) {
+            args += ['--side', props.get('side')]
+        }
+    }
+}
+
+// 把 3×3 仪式之石镶嵌进蓝图正面：-Pbp=aurora_sanctum -Pstone=refine_stone -Py=4
+tasks.register('inlayStone', JavaExec) {
+    group = 'voidprint'
+    description = 'Inlay a 3x3 patch of a ritual stone into the front face of a blueprint.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass.set('com.voidprint.tools.InlayStone')
+    jvmArgs '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Dfile.encoding=UTF-8'
+    doFirst {
+        def props = project.properties
+        if (props.get('render')) {
+            args = ['--id', props.get('bp'), '--render', props.get('render'), '--y', props.get('y', '16')]
+            if (props.get('side')) {
+                args += ['--side', props.get('side')]
+            }
+        } else if (props.get('seal')) {
+            args = ['--seal']
+        } else if (props.get('all')) {
+            args = ['--all']
+        } else {
+            if (!props.get('bp') || !props.get('stone')) {
+                throw new GradleException('missing -Pbp=<blueprint id> -Pstone=<stone block id> (or -Pall=true)')
+            }
+            args = ['--id', props.get('bp'), '--stone', props.get('stone'), '--y', props.get('y', '4')]
+            if (props.get('side')) {
+                args += ['--side', props.get('side')]
+            }
+            if (props.get('center')) {
+                args += ['--center']
+            }
+        }
+        if (props.get('dryRun')) {
+            args += ['--dry-run']
+        }
+    }
+}
+
+// 纯 Java 核心自检：蓝图格式往返 / 旋转 / 锚点 / 损坏文件拒绝。
+// 纯数据探针：列出蓝图尺寸，并打印石碑四个朝向下的实际落点包围盒（不开游戏）
+tasks.register('probeBlueprint', JavaExec) {
+    group = 'voidprint'
+    description = 'Print blueprint sizes and stele placement bounds for every facing (no game launch).'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass.set('com.voidprint.tools.BlueprintProbe')
+    jvmArgs '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Dfile.encoding=UTF-8'
+    doFirst {
+        def props = project.properties
+        def argv = []
+        if (props.get('probe.id')) argv += ['--id', props.get('probe.id')]
+        if (props.get('probe.stele')) argv += ['--stele', props.get('probe.stele')]
+        if (props.get('probe.facing')) argv += ['--facing', props.get('probe.facing')]
+        args = argv
+    }
+}
+tasks.register('verifyCore', JavaExec) {
+    group = 'voidprint'
+    description = 'Run the Minecraft-free core self test (blueprint format, transform math).'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass.set('com.voidprint.tools.CoreSelfTest')
+    jvmArgs '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Dfile.encoding=UTF-8'
+}
+
+// 批量提取：manifest 列 = folder / blueprintId / name / expectedDims / expectedBlocks
+// ./gradlew extractBlueprints -Pmanifest="D:\Agnet_all\1.21.1 mod\Agnet_5\二期多方块\blueprints.tsv"
+tasks.register('extractBlueprints', JavaExec) {
+    group = 'voidprint'
+    description = 'Extract every blueprint listed in a manifest (folder/id/name/dims/blocks).'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass.set('com.voidprint.tools.BatchExtractor')
+    jvmArgs '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Dfile.encoding=UTF-8'
+    doFirst {
+        def props = project.properties
+        args = [
+                '--manifest', props.get('manifest', file('../二期多方块/blueprints.tsv').absolutePath),
+                '--out', props.get('out', file('src/main/resources/data/voidprint/blueprints').absolutePath)
+        ]
+    }
+}
+
+// 存档探针：统计命名空间/包围盒，用来判断建筑范围（不开游戏）
+tasks.register('probeSave', JavaExec) {
+    group = 'voidprint'
+    description = 'Report block distribution and bounding box of a world (dir or zip).'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass.set('com.voidprint.tools.SaveProbe')
+    jvmArgs '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Dfile.encoding=UTF-8'
+    doFirst {
+        def save = project.properties['save']
+        if (!save) {
+            throw new GradleException('missing -Psave=<world dir or zip>')
+        }
+        args = ['--save', save]
+    }
+}
+
+// 新石碑脚手架：-Pstele.specs="id:blueprint:light:bodyHex:accentHex;..."
+tasks.register('newStele', JavaExec) {
+    group = 'voidprint'
+    description = 'Generate blockstate/model/item/loot/textures for new steles.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass.set('com.voidprint.tools.NewStele')
+    jvmArgs '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Dfile.encoding=UTF-8'
+    doFirst {
+        def specs = (project.properties['stele.specs'] ?: '').toString().split(';').findAll { it }
+        if (specs.isEmpty()) {
+            throw new GradleException('missing -Pstele.specs="id:blueprint:light:bodyHex:accentHex;..."')
+        }
+        def argv = ['--root', file('src/main/resources').absolutePath]
+        specs.each { argv += ['--spec', it] }
+        args = argv
+    }
+}
+
+// 构建期校验：石碑 → 方块资源 / 贴图 / 语言 / 蓝图 / 落点包围盒
+tasks.register('verifySteles', JavaExec) {
+    group = 'voidprint'
+    description = 'Verify every stele spec has its assets, lang keys, blueprint and sane placement bounds.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass.set('com.voidprint.tools.VerifySteles')
+    jvmArgs '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Dfile.encoding=UTF-8'
+}
+
+jar {
+    manifest {
+        attributes([
+                "Specification-Title"     : mod_id,
+                "Specification-Vendor"    : mod_authors,
+                "Specification-Version"   : "1",
+                "Implementation-Title"    : project.name,
+                "Implementation-Version"  : project.jar.archiveVersion,
+                "Implementation-Vendor"   : mod_authors,
+                "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
+        ])
+    }
+}

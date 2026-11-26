@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "down": "voidprint:block/ritual_stele_top",
+    "up": "voidprint:block/ritual_stele_top",
+    "north": "voidprint:block/ritual_stele_front",
+    "south": "voidprint:block/ritual_stele_side",
+    "east": "voidprint:block/ritual_stele_side",
+    "west": "voidprint:block/ritual_stele_side",
+    "particle": "voidprint:block/ritual_stele_side"
+  }
+}

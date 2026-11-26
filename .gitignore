@@ -1,0 +1,19 @@
+# Gradle / build output (also holds build/tmp/apikey.txt — never commit the API key)
+build/
+.gradle/
+out/
+
+# dev run directory (worlds, logs, configs)
+run/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# release artifacts (upload them to a GitHub release instead of committing binaries)
+dist/
