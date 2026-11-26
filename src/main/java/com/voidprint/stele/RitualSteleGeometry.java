@@ -1,6 +1,6 @@
 package com.voidprint.stele;
 
-import com.voidprint.blueprint.Blueprint;
+import com.voidprint.blueprint.BlueprintHeader;
 import com.voidprint.blueprint.BlueprintTransform;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -42,7 +42,7 @@ public final class RitualSteleGeometry {
         return stele.relative(facing.getOpposite()).below();
     }
 
-    public static BlueprintTransform transform(BlockPos stele, Direction facing, Blueprint blueprint) {
+    public static BlueprintTransform transform(BlockPos stele, Direction facing, BlueprintHeader blueprint) {
         BlockPos anchor = anchor(stele, facing);
         return new BlueprintTransform(anchor.getX(), anchor.getY(), anchor.getZ(), rotationFor(facing), blueprint);
     }

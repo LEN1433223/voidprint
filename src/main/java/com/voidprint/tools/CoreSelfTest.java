@@ -117,7 +117,7 @@ public final class CoreSelfTest {
         int anchorZ = -40;
         // The anchor cell maps onto the binding block itself.
         for (int rotation = 0; rotation < 4; rotation++) {
-            BlueprintTransform transform = new BlueprintTransform(anchorX, anchorY, anchorZ, rotation, blueprint);
+            BlueprintTransform transform = new BlueprintTransform(anchorX, anchorY, anchorZ, rotation, blueprint.header());
             check(transform.worldX(blueprint.anchorX(), blueprint.anchorZ()) == anchorX,
                     "anchor x mismatch at rotation " + rotation);
             check(transform.worldZ(blueprint.anchorX(), blueprint.anchorZ()) == anchorZ,
@@ -126,8 +126,8 @@ public final class CoreSelfTest {
         }
 
         // Blueprint front is local -Z; rotation 0 keeps it facing -Z, rotation 2 flips it to +Z.
-        BlueprintTransform north = new BlueprintTransform(0, 0, 0, 0, blueprint);
-        BlueprintTransform south = new BlueprintTransform(0, 0, 0, 2, blueprint);
+        BlueprintTransform north = new BlueprintTransform(0, 0, 0, 0, blueprint.header());
+        BlueprintTransform south = new BlueprintTransform(0, 0, 0, 2, blueprint.header());
         check(north.worldZ(0, 0) < north.worldZ(0, 8), "rotation 0 must face -Z");
         check(south.worldZ(0, 0) > south.worldZ(0, 8), "rotation 2 must face +Z");
 
@@ -139,7 +139,7 @@ public final class CoreSelfTest {
 
         // Rotated bounds must keep the 555x207 footprint (swapped) for 90/270.
         check(north.maxWorldX() - north.minWorldX() + 1 == 5, "rotation 0 spans local X");
-        BlueprintTransform quarter = new BlueprintTransform(0, 0, 0, 1, blueprint);
+        BlueprintTransform quarter = new BlueprintTransform(0, 0, 0, 1, blueprint.header());
         check(quarter.maxWorldX() - quarter.minWorldX() + 1 == 9, "rotation 1 spans local Z");
         System.out.println("rotations: anchor/front/bounds OK");
     }

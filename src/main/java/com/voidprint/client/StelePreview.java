@@ -1,6 +1,6 @@
 package com.voidprint.client;
 
-import com.voidprint.blueprint.Blueprint;
+import com.voidprint.blueprint.BlueprintHeader;
 import com.voidprint.blueprint.BlueprintLibrary;
 import com.voidprint.blueprint.BlueprintTransform;
 import com.voidprint.config.ClientConfig;
@@ -49,7 +49,7 @@ public final class StelePreview {
         if (minecraft.level == null) {
             return;
         }
-        if (blueprintFor(key, minecraft.level.getBlockState(key)) == null) {
+        if (headerFor(key, minecraft.level.getBlockState(key)) == null) {
             return;
         }
         ACTIVE.put(key, new Entry(key,
@@ -94,7 +94,7 @@ public final class StelePreview {
             if (!ModBlocks.isStele(state)) {
                 continue;
             }
-            Blueprint blueprint = blueprintFor(entry.pos(), state);
+            BlueprintHeader blueprint = headerFor(entry.pos(), state);
             if (blueprint == null) {
                 continue;
             }
@@ -117,7 +117,7 @@ public final class StelePreview {
         return SteleRegistry.blueprintIdOf(state);
     }
 
-    private static Blueprint blueprintFor(BlockPos pos, BlockState state) {
-        return BlueprintLibrary.get(blueprintIdOf(pos, state));
+    private static BlueprintHeader headerFor(BlockPos pos, BlockState state) {
+        return BlueprintLibrary.header(blueprintIdOf(pos, state));
     }
 }

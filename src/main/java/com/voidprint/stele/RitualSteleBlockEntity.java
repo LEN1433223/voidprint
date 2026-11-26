@@ -2,6 +2,7 @@ package com.voidprint.stele;
 
 import com.voidprint.Voidprint;
 import com.voidprint.blueprint.Blueprint;
+import com.voidprint.blueprint.BlueprintHeader;
 import com.voidprint.blueprint.BlueprintLibrary;
 import com.voidprint.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
@@ -70,7 +71,7 @@ public class RitualSteleBlockEntity extends BlockEntity {
         if (!(level instanceof ServerLevel)) {
             return;
         }
-        Blueprint blueprint = BlueprintLibrary.get(blueprintId);
+        BlueprintHeader blueprint = BlueprintLibrary.header(blueprintId);
         if (blueprint == null) {
             Voidprint.LOGGER.warn("[stele] blueprint '{}' not found at {}", blueprintId, worldPosition);
             return;
@@ -118,7 +119,7 @@ public class RitualSteleBlockEntity extends BlockEntity {
                 blueprintId = parsed;
             }
         }
-        if (BlueprintLibrary.get(blueprintId) == null && !blueprintId.equals(fallback)) {
+        if (BlueprintLibrary.header(blueprintId) == null && !blueprintId.equals(fallback)) {
             Voidprint.LOGGER.warn("[stele] saved blueprint '{}' at {} is unknown (data version {}), falling back to '{}'",
                     blueprintId, worldPosition, version, fallback);
             blueprintId = fallback;

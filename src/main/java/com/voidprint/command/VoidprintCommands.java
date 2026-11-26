@@ -225,11 +225,10 @@ public final class VoidprintCommands {
     }
 
     private static int reload(CommandSourceStack source) {
-        int resident = BlueprintLibrary.residentCount();
-        int cached = BlueprintLibrary.cachedCount();
+        int headers = BlueprintLibrary.headerCount();
         BlueprintLibrary.clearCache();
         source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
-                "Voidprint blueprint cache cleared (was %d/%d resident, soft references)", resident, cached)), false);
+                "Voidprint blueprint headers cleared (was %d); section data is loaded per use and never cached", headers)), false);
         return 1;
     }
 }

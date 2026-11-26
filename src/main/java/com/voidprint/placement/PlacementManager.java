@@ -99,7 +99,7 @@ public final class PlacementManager {
 
 
         BlueprintTransform transform = new BlueprintTransform(
-                anchor.getX(), anchor.getY(), anchor.getZ(), normalizedRotation, blueprint);
+                anchor.getX(), anchor.getY(), anchor.getZ(), normalizedRotation, blueprint.header());
 
         if (transform.minWorldY() < level.getMinBuildHeight() || transform.maxWorldY() > level.getMaxBuildHeight() - 1) {
             player.displayClientMessage(Component.translatable("message.voidprint.out_of_bounds", blueprint.sizeY()), true);
@@ -342,7 +342,7 @@ public final class PlacementManager {
         }
         int rotation = entry.rotation() & 3;
         BlueprintTransform transform = new BlueprintTransform(
-                entry.anchor().getX(), entry.anchor().getY(), entry.anchor().getZ(), rotation, blueprint);
+                entry.anchor().getX(), entry.anchor().getY(), entry.anchor().getZ(), rotation, blueprint.header());
         AABB volume = new AABB(
                 transform.minWorldX(), transform.minWorldY(), transform.minWorldZ(),
                 transform.maxWorldX() + 1.0, transform.maxWorldY() + 1.0, transform.maxWorldZ() + 1.0);

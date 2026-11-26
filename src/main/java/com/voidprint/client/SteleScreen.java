@@ -1,7 +1,7 @@
 package com.voidprint.client;
 
 import com.voidprint.Voidprint;
-import com.voidprint.blueprint.Blueprint;
+import com.voidprint.blueprint.BlueprintHeader;
 import com.voidprint.blueprint.BlueprintLibrary;
 import com.voidprint.net.SteleBuildPayload;
 import com.voidprint.stele.RitualSteleBlockEntity;
@@ -39,7 +39,7 @@ public final class SteleScreen extends Screen {
 
     private final BlockPos pos;
     private String blueprintId = RitualSteleBlockEntity.DEFAULT_BLUEPRINT;
-    private Blueprint blueprint;
+    private BlueprintHeader blueprint;
     private int left;
     private int top;
 
@@ -65,7 +65,7 @@ public final class SteleScreen extends Screen {
         if (this.minecraft != null && this.minecraft.level != null) {
             this.blueprintId = StelePreview.blueprintIdOf(this.pos, this.minecraft.level.getBlockState(this.pos));
         }
-        this.blueprint = BlueprintLibrary.get(this.blueprintId);
+        this.blueprint = BlueprintLibrary.header(this.blueprintId);
 
         SteleButton preview = new SteleButton(this.left + 15, this.top + 27, 146, 20,
                 Component.translatable("gui.voidprint.stele.preview"),

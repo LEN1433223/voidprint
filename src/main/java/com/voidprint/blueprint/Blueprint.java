@@ -158,6 +158,18 @@ public final class Blueprint {
         return palette.get(paletteIndex);
     }
 
+    /** 头部信息（尺寸 / 锚点 / 方块数 / 调色板规模），不含 section 数据。 */
+    public BlueprintHeader header() {
+        int sectionCount = 0;
+        for (BlueprintSection section : sections) {
+            if (section != null) {
+                sectionCount++;
+            }
+        }
+        return new BlueprintHeader(id, displayName, sizeX, sizeY, sizeZ, anchorX, anchorZ,
+                blockCount, palette.size(), sectionCount);
+    }
+
     public long payloadBytesEstimate() {
         long bytes = 0;
         for (BlueprintSection section : sections) {

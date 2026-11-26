@@ -7,46 +7,59 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.InflaterInputStream;
 
 /**
- * {@code .bp} v1 文件格式读写（纯 Java，无 Minecraft 依赖）。
+ * {@code .bp} 蓝图文件读写（纯 Java，无 Minecraft 依赖）。
+ *
+ * <p><b>v2（当前写出格式）</b>：头部明文 + section 数据 deflate，头部可 O(1) 读取。
  *
  * <pre>
- * magic "VBP1" | u16 version | deflate(
- *     UTF id, UTF displayName,
- *     i32 sizeX, i32 sizeY, i32 sizeZ,
- *     i32 anchorX, i32 anchorZ, i32 blockCount,
- *     u16 paletteCount, UTF[paletteCount],
- *     i32 gridX, i32 gridY, i32 gridZ,
- *     byte[] presenceBits,
- *     per present section: u8 bitsPerEntry(0=uniform) [u16 uniformIndex]
- *                          | u16 paletteSize, u16[paletteSize], u32 longCount, u64[longCount]
- * )
+ * magic "VBP2" | u16 version=2 | u32 headerLength | header UTF-8 (key=value 行)
+ * | deflate( 与 v1 完全相同的负载 )
  * </pre>
  *
- * <p>节按 {@code (sy, sx, sz)} 线性顺序写出；presence bits 的线性索引为
- * {@code (sy * gridX + sx) * gridZ + sz}。
+ * <p><b>v1（仍可读）</b>：{@code magic "VBP1" | u16 version | deflate(负载)}，没有明文头部，
+ * 读头部需要完整解压；{@link #readHeader(InputStream)} 会自动降级。
+ *
+ * <p>负载格式（v1/v2 相同）：
+ * <pre>
+ * UTF id, UTF displayName,
+ * i32 sizeX, i32 sizeY, i32 sizeZ, i32 anchorX, i32 anchorZ, i32 blockCount,
+ * u16 paletteCount, UTF[paletteCount],
+ * i32 gridX, i32 gridY, i32 gridZ,
+ * byte[] presenceBits,
+ * per present section: u8 bitsPerEntry(0=uniform) [u16 uniformIndex]
+ *                      | u16 paletteSize, u16[paletteSize], u32 longCount, u64[longCount]
+ * </pre>
  */
 public final class BlueprintIO {
-    public static final byte[] MAGIC = {'V', 'B', 'P', '1'};
-    public static final int VERSION = 1;
+    public static final byte[] MAGIC_V1 = {'V', 'B', 'P', '1'};
+    public static final byte[] MAGIC_V2 = {'V', 'B', 'P', '2'};
+    /** 当前写出版本。 */
+    public static final int VERSION = 2;
 
     private BlueprintIO() {
     }
 
     public static void write(Blueprint blueprint, OutputStream target) throws IOException {
         BufferedOutputStream buffered = new BufferedOutputStream(target, 64 * 1024);
-        buffered.write(MAGIC);
-        DataOutputStream header = new DataOutputStream(buffered);
-        header.writeShort(VERSION);
-        header.flush();
+        buffered.write(MAGIC_V2);
+        DataOutputStream headerOut = new DataOutputStream(buffered);
+        headerOut.writeShort(VERSION);
+        byte[] headerBytes = encodeHeader(blueprint).getBytes(StandardCharsets.UTF_8);
+        headerOut.writeInt(headerBytes.length);
+        headerOut.write(headerBytes);
+        headerOut.flush();
 
         DeflaterOutputStream deflate = new DeflaterOutputStream(buffered, new Deflater(Deflater.DEFAULT_COMPRESSION), 64 * 1024);
         DataOutputStream out = new DataOutputStream(deflate);
@@ -109,16 +122,68 @@ public final class BlueprintIO {
         buffered.flush();
     }
 
+    /**
+     * 只读头部：v2 直接读明文头（不解压 section），v1 只能完整解压后再取头部。
+     */
+    public static BlueprintHeader readHeader(InputStream source) throws IOException {
+        BufferedInputStream buffered = new BufferedInputStream(source, 8 * 1024);
+        byte[] magic = new byte[4];
+        if (buffered.readNBytes(magic, 0, 4) != 4) {
+            throw new IOException("not a Voidprint blueprint (truncated)");
+        }
+        if (Arrays.equals(magic, MAGIC_V2)) {
+            DataInputStream in = new DataInputStream(buffered);
+            int version = in.readUnsignedShort();
+            if (version != VERSION) {
+                throw new IOException("unsupported blueprint version " + version + " (expected " + VERSION + ")");
+            }
+            int headerLength = in.readInt();
+            if (headerLength <= 0 || headerLength > 64 * 1024) {
+                throw new IOException("invalid blueprint header length " + headerLength);
+            }
+            byte[] headerBytes = in.readNBytes(headerLength);
+            if (headerBytes.length != headerLength) {
+                throw new IOException("truncated blueprint header");
+            }
+            return parseHeader(new String(headerBytes, StandardCharsets.UTF_8));
+        }
+        if (Arrays.equals(magic, MAGIC_V1)) {
+            // 老格式没有明文头，退回完整读取
+            byte[] rest = buffered.readAllBytes();
+            byte[] all = new byte[4 + rest.length];
+            System.arraycopy(magic, 0, all, 0, 4);
+            System.arraycopy(rest, 0, all, 4, rest.length);
+            return read(new java.io.ByteArrayInputStream(all)).header();
+        }
+        throw new IOException("not a Voidprint blueprint (bad magic)");
+    }
+
     public static Blueprint read(InputStream source) throws IOException {
         BufferedInputStream buffered = new BufferedInputStream(source, 64 * 1024);
         byte[] magic = new byte[4];
-        if (buffered.readNBytes(magic, 0, 4) != 4 || !Arrays.equals(magic, MAGIC)) {
+        if (buffered.readNBytes(magic, 0, 4) != 4) {
+            throw new IOException("not a Voidprint blueprint (truncated)");
+        }
+        boolean v2 = Arrays.equals(magic, MAGIC_V2);
+        if (!v2 && !Arrays.equals(magic, MAGIC_V1)) {
             throw new IOException("not a Voidprint blueprint (bad magic)");
         }
-        DataInputStream header = new DataInputStream(buffered);
-        int version = header.readUnsignedShort();
-        if (version != VERSION) {
+        DataInputStream head = new DataInputStream(buffered);
+        int version = head.readUnsignedShort();
+        if (v2 && version != VERSION) {
             throw new IOException("unsupported blueprint version " + version + " (expected " + VERSION + ")");
+        }
+        if (!v2 && version != 1) {
+            throw new IOException("unsupported blueprint version " + version);
+        }
+        if (v2) {
+            int headerLength = head.readInt();
+            if (headerLength <= 0 || headerLength > 64 * 1024) {
+                throw new IOException("invalid blueprint header length " + headerLength);
+            }
+            if (head.readNBytes(headerLength).length != headerLength) {
+                throw new IOException("truncated blueprint header");
+            }
         }
 
         InflaterInputStream inflate = new InflaterInputStream(buffered, new java.util.zip.Inflater(), 64 * 1024);
@@ -211,5 +276,79 @@ public final class BlueprintIO {
 
         return new Blueprint(id, displayName, sizeX, sizeY, sizeZ, anchorX, anchorZ, blockCount,
                 palette, paletteAir, gridX, gridY, gridZ, present, sections);
+    }
+
+    private static String encodeHeader(Blueprint blueprint) {
+        int sections = 0;
+        for (BlueprintSection section : blueprint.sections()) {
+            if (section != null) {
+                sections++;
+            }
+        }
+        StringBuilder sb = new StringBuilder(256);
+        sb.append("v=").append(VERSION).append('\n');
+        sb.append("id=").append(escape(blueprint.id())).append('\n');
+        sb.append("name=").append(escape(blueprint.displayName())).append('\n');
+        sb.append("size=").append(blueprint.sizeX()).append('x').append(blueprint.sizeY())
+                .append('x').append(blueprint.sizeZ()).append('\n');
+        sb.append("anchor=").append(blueprint.anchorX()).append('x').append(blueprint.anchorZ()).append('\n');
+        sb.append("blocks=").append(blueprint.blockCount()).append('\n');
+        sb.append("palette=").append(blueprint.palette().size()).append('\n');
+        sb.append("sections=").append(sections).append('\n');
+        return sb.toString();
+    }
+
+    private static BlueprintHeader parseHeader(String text) throws IOException {
+        Map<String, String> values = new LinkedHashMap<>();
+        for (String line : text.split("\n")) {
+            int eq = line.indexOf('=');
+            if (eq <= 0) {
+                continue;
+            }
+            values.put(line.substring(0, eq), line.substring(eq + 1));
+        }
+        try {
+            String id = unescape(values.getOrDefault("id", ""));
+            String name = unescape(values.getOrDefault("name", ""));
+            String[] size = values.getOrDefault("size", "0x0x0").split("x");
+            String[] anchor = values.getOrDefault("anchor", "0x0").split("x");
+            int sizeX = Integer.parseInt(size[0]);
+            int sizeY = Integer.parseInt(size[1]);
+            int sizeZ = Integer.parseInt(size[2]);
+            int anchorX = Integer.parseInt(anchor[0]);
+            int anchorZ = Integer.parseInt(anchor[1]);
+            int blocks = Integer.parseInt(values.getOrDefault("blocks", "0"));
+            int palette = Integer.parseInt(values.getOrDefault("palette", "0"));
+            int sections = Integer.parseInt(values.getOrDefault("sections", "0"));
+            if (id.isEmpty() || sizeX <= 0 || sizeY <= 0 || sizeZ <= 0) {
+                throw new IOException("incomplete blueprint header");
+            }
+            return new BlueprintHeader(id, name, sizeX, sizeY, sizeZ, anchorX, anchorZ, blocks, palette, sections);
+        } catch (RuntimeException ex) {
+            throw new IOException("malformed blueprint header: " + ex.getMessage(), ex);
+        }
+    }
+
+    private static String escape(String value) {
+        return value.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r");
+    }
+
+    private static String unescape(String value) {
+        StringBuilder sb = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '\\' && i + 1 < value.length()) {
+                char next = value.charAt(++i);
+                sb.append(switch (next) {
+                    case 'n' -> '\n';
+                    case 'r' -> '\r';
+                    case '\\' -> '\\';
+                    default -> next;
+                });
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 }

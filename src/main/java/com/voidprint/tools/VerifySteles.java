@@ -330,7 +330,7 @@ public final class VerifySteles {
     private static void checkPlacement(SteleSpec spec, Blueprint blueprint, List<String> problems) {
         BlockPos stele = new BlockPos(0, 64, 0);
         for (Direction facing : Direction.Plane.HORIZONTAL) {
-            BlueprintTransform transform = RitualSteleGeometry.transform(stele, facing, blueprint);
+            BlueprintTransform transform = RitualSteleGeometry.transform(stele, facing, blueprint.header());
             int spanX = transform.maxWorldX() - transform.minWorldX() + 1;
             int spanZ = transform.maxWorldZ() - transform.minWorldZ() + 1;
             boolean rotated = facing == Direction.EAST || facing == Direction.WEST;

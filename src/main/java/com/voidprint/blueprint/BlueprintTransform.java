@@ -21,7 +21,7 @@ public final class BlueprintTransform {
     private final int sizeY;
     private final int sizeZ;
 
-    public BlueprintTransform(int anchorX, int anchorY, int anchorZ, int rotation, Blueprint blueprint) {
+    public BlueprintTransform(int anchorX, int anchorY, int anchorZ, int rotation, BlueprintHeader blueprint) {
         this.anchorX = anchorX;
         this.anchorY = anchorY;
         this.anchorZ = anchorZ;

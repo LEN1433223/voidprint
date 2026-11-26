@@ -97,6 +97,15 @@ tasks.register('extractBlueprint', JavaExec) {
     }
 }
 
+// 把所有 .bp 重写成当前格式（v2：明文头部 + deflate 负载）
+tasks.register('convertBlueprints', JavaExec) {
+    group = 'voidprint'
+    description = 'Rewrite bundled .bp files in the current format (v2: clear-text header + deflate payload).'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass.set('com.voidprint.tools.ConvertBlueprints')
+    jvmArgs '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Dfile.encoding=UTF-8'
+}
+
 // 内存报告：按启动流程加载全部内置蓝图，统计常驻 section 数据与堆占用
 tasks.register('memoryReport', JavaExec) {
     group = 'voidprint'

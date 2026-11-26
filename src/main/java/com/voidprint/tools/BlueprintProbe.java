@@ -50,7 +50,7 @@ public final class BlueprintProbe {
                     blueprint.sizeX(), blueprint.sizeY(), blueprint.sizeZ(), blueprint.blockCount(),
                     blueprint.sections().length, blueprint.palette().size());
             for (Direction direction : Direction.Plane.HORIZONTAL) {
-                BlueprintTransform transform = RitualSteleGeometry.transform(stele, direction, blueprint);
+                BlueprintTransform transform = RitualSteleGeometry.transform(stele, direction, blueprint.header());
                 System.out.printf("    facing %-5s anchor=%-18s box x=%d..%d y=%d..%d z=%d..%d%n",
                         direction,
                         RitualSteleGeometry.anchor(stele, direction).toShortString(),

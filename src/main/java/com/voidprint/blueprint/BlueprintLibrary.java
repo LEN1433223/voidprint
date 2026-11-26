@@ -7,7 +7,6 @@ import org.slf4j.Logger;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.lang.ref.SoftReference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,17 +22,19 @@ import java.util.stream.Stream;
  * 蓝图库：内置蓝图（模组 jar 的 {@code data/voidprint/blueprints/}）与
  * 服务端/客户端自定义蓝图（{@code config/voidprint/blueprints/}）。
  *
- * <p>蓝图文件只在真正需要时读取；内置蓝图两端都有，所以客户端构建投影不需要下载任何东西。
- *
- * <p>缓存策略是**软引用**（{@link SoftReference}）：
- * 命中时直接复用，内存吃紧时 JVM 可以回收这些条目，下次用到再从 jar 里解压（40–126 ms/份）。
- * 占位中的 {@code PlacementJob} 自己持有 {@link Blueprint} 强引用，所以被回收也不会打断成型。
- * {@link #clearCache()}（{@code /voidprint reload}）可立即清空。
+ * <p><b>不做 section 级缓存</b>。蓝图只在真正要用的时候读一次：
+ * <ul>
+ *   <li>{@link #header(String)} —— 面板、投影框、尺寸同步、列表命令用；v2 文件头是明文，
+ *       读一次只有几百字节，缓存的也只是这个 {@link BlueprintHeader}（8 份合计 &lt; 2 KB）；</li>
+ *   <li>{@link #get(String)} —— 成型 / 审计用；完整读入（40–126 ms、2–6 MB），
+ *       调用方持有强引用，用完（作业结束）即可被 GC 回收，<b>不会常驻</b>。</li>
+ * </ul>
  */
 public final class BlueprintLibrary {
     private static final Logger LOG = LogUtils.getLogger();
     private static final String RESOURCE_ROOT = "/data/voidprint/blueprints/";
-    private static final Map<String, SoftReference<Blueprint>> CACHE = new ConcurrentHashMap<>();
+    /** 只缓存头部（每份几百字节）。 */
+    private static final Map<String, BlueprintHeader> HEADERS = new ConcurrentHashMap<>();
 
     private BlueprintLibrary() {
     }
@@ -87,34 +88,27 @@ public final class BlueprintLibrary {
         return ids;
     }
 
-    /** 读取（并软引用缓存）一份蓝图；不存在或损坏时返回 {@code null}。 */
-    public static Blueprint get(String id) {
-        if (id == null || id.isEmpty()) {
-            return null;
-        }
+    /** 头部信息（带缓存，几百字节一份）；不存在或损坏时返回 {@code null}。 */
+    public static BlueprintHeader header(String id) {
         String safeId = sanitize(id);
         if (safeId == null) {
             return null;
         }
-        SoftReference<Blueprint> reference = CACHE.get(safeId);
-        Blueprint cached = reference == null ? null : reference.get();
+        BlueprintHeader cached = HEADERS.get(safeId);
         if (cached != null) {
             return cached;
         }
-        Blueprint loaded = load(safeId);
+        BlueprintHeader loaded = loadHeader(safeId);
         if (loaded != null) {
-            CACHE.put(safeId, new SoftReference<>(loaded));
+            HEADERS.put(safeId, loaded);
         }
         return loaded;
     }
 
     /**
-     * 只读不入缓存：给"启动自检"这类一次性用途用，读完即可被 GC 回收。
+     * 完整蓝图；<b>不缓存</b>，每次调用都从文件/jar 读入，调用方用完即可丢弃。
      */
-    public static Blueprint peek(String id) {
-        if (id == null || id.isEmpty()) {
-            return null;
-        }
+    public static Blueprint get(String id) {
         String safeId = sanitize(id);
         if (safeId == null) {
             return null;
@@ -123,8 +117,32 @@ public final class BlueprintLibrary {
     }
 
     private static String sanitize(String id) {
+        if (id == null || id.isEmpty()) {
+            return null;
+        }
         String safeId = id.replaceAll("[^a-z0-9_.\\-]", "");
         return safeId.equals(id) ? safeId : null;
+    }
+
+    private static BlueprintHeader loadHeader(String id) {
+        Path configured = configDirectory().resolve(id + ".bp");
+        if (Files.isRegularFile(configured)) {
+            try (InputStream in = Files.newInputStream(configured)) {
+                return BlueprintIO.readHeader(in);
+            } catch (IOException | UncheckedIOException ex) {
+                LOG.error("Blueprint header {} in {} is unreadable", id, configured, ex);
+                return null;
+            }
+        }
+        try (InputStream in = BlueprintLibrary.class.getResourceAsStream(RESOURCE_ROOT + id + ".bp")) {
+            if (in == null) {
+                return null;
+            }
+            return BlueprintIO.readHeader(in);
+        } catch (IOException ex) {
+            LOG.error("Bundled blueprint header {} is unreadable", id, ex);
+            return null;
+        }
     }
 
     private static Blueprint load(String id) {
@@ -151,23 +169,13 @@ public final class BlueprintLibrary {
         }
     }
 
-    /** 当前仍驻留堆中的蓝图份数（软引用未被回收的数量）。 */
-    public static int residentCount() {
-        int resident = 0;
-        for (SoftReference<Blueprint> reference : CACHE.values()) {
-            if (reference != null && reference.get() != null) {
-                resident++;
-            }
-        }
-        return resident;
+    /** 已缓存的头部数量（不是蓝图数量）。 */
+    public static int headerCount() {
+        return HEADERS.size();
     }
 
-    /** 缓存条目数（含已被回收的空壳）。 */
-    public static int cachedCount() {
-        return CACHE.size();
-    }
-
+    /** 清空头部缓存（{@code /voidprint reload}）：数据本身不缓存，所以这里只是丢掉元数据。 */
     public static void clearCache() {
-        CACHE.clear();
+        HEADERS.clear();
     }
 }

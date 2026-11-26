@@ -1,7 +1,7 @@
 package com.voidprint.stele;
 
 import com.voidprint.Voidprint;
-import com.voidprint.blueprint.Blueprint;
+import com.voidprint.blueprint.BlueprintHeader;
 import com.voidprint.blueprint.BlueprintLibrary;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.Block;
@@ -107,7 +107,7 @@ public final class SteleRegistry {
     public static int validate() {
         List<String> missing = new ArrayList<>();
         for (SteleSpec spec : specs()) {
-            Blueprint blueprint = BlueprintLibrary.peek(spec.blueprintId());
+            BlueprintHeader blueprint = BlueprintLibrary.header(spec.blueprintId());
             if (blueprint == null) {
                 missing.add(spec.blockId() + " → " + spec.blueprintId());
                 Voidprint.LOGGER.warn("[stele] {} ({}) has no blueprint '{}' — the panel will disable both buttons",

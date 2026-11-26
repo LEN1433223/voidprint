@@ -184,7 +184,9 @@ NeoForge 1.21.1 大型建筑蓝图模组：**仪式石碑**右击打开面板，
 | **破坏石碑即取消** | 拆除石碑会取消它发起的建造并释放占位 |
 | **客户端补偿** | 建造结束整块重发改动过的区块（两遍），另有 `/voidprint resync` 手动刷新 |
 
-## 蓝图文件（`.bp` v1）
+## 蓝图文件（`.bp` v2，兼容读 v1）
+
+v2 在 deflate 流之前放了**明文头部**（`id/name/size/anchor/blocks/palette/sections`），所以面板、投影框、列表命令只读几百字节就能拿到尺寸；v1 文件依旧可读（读头部时会降级为完整解压）。`gradlew convertBlueprints` 可把旧文件批量重写成 v2。
 
 | 蓝图 | 尺寸 | 方块数 | section | 状态 | 文件 |
 |---|---|---|---|---|---|
@@ -284,42 +286,33 @@ com.voidprint
 
 ## 内存占用
 
-蓝图是**按需加载 + 软引用缓存**的（`BlueprintLibrary` 的 `ConcurrentHashMap<String, SoftReference<Blueprint>>`）：
-内存宽裕时直接命中缓存，JVM 判断内存吃紧时可以自行回收，下次用到再从 jar 解压。所以内存开销分三段看：
+蓝图**不做数据级缓存**：只在真正要用的时候读一次，用完由调用方丢弃。
 
-| 阶段 | 常驻内存 | 说明 |
+| 路径 | 内存 | 耗时 |
 |---|---|---|
-| 刚启动、没用过任何石碑 | **≈ 0 MB** | 启动自检 `SteleRegistry.validate()` 用 `BlueprintLibrary.peek()`（只读不入缓存），读完即被 GC 回收 |
-| 用过一次某座石碑后 | 该蓝图 **1.9–6.1 MB** | 面板预览 / 成型时 `get()` 加载进软引用缓存 |
-| 八座石碑全用过（堆宽裕） | **27.8 MB** section 数据，**≈ 41 MB** 堆 | 软引用被保留，命中零开销 |
-| JVM 内存吃紧 / 手动 GC | **回落到 ≈ 0** | 软引用被回收；正在成型的作业自己持有强引用，不会被打断 |
+| 面板 / 投影框 / 尺寸同步 / 列表命令 → 读**头部**（v2 明文头） | 每份几百字节，8 份合计 < 2 KB | **0–2 ms** |
+| 成型 / 审计 → 完整读入 section 数据 | 单份 1.9–6.1 MB 数据，堆峰值 **≈6 MB**，作业结束即可回收 | 38–118 ms |
+| 八份全用过之后（假如都保留） | 27.8 MB 数据 / ≈41 MB 堆 | —— **但实际不会发生**，见下 |
 
-实测（`gradlew memoryReport`，`-Xmx2G`，全部 8 份蓝图）：
+实测（`gradlew memoryReport`）：
 
 ```
-abyss_tower      256x222x280  sections= 990  palette=91  sectionData= 1.94MB
-aurea            231x384x228  sections=1305  palette=52  sectionData= 2.55MB
-aurora_sanctum   555x372x207  sections=3103  palette=34  sectionData= 6.12MB
-ivory_codex      389x373x 98  sections=1869  palette=39  sectionData= 3.47MB
-lilac_sanctum    479x362x 67  sections=2286  palette=67  sectionData= 4.59MB
-moon_porcelain   279x370x133  sections=1511  palette=30  sectionData= 2.95MB
-pyre_offering    223x347x183  sections=1232  palette=20  sectionData= 2.41MB
-zenith_crown     333x413x321  sections=1935  palette=28  sectionData= 3.77MB
-总计：14231 个非空 section，27.80 MB long[] 负载，361 个调色板条目，堆 ≈ +41MB
+mode=header-only : 8 份头部 read=0–2ms，heapDelta=0MB，cached headers=8
+mode=full        : 单份 load=38–118ms，sectionData 合计 27.80MB（仅当全部保留时），
+                   peak during one load ≈ 6MB，GC 后堆回到 13MB（工具基线）
 ```
 
-- 存储效率：每个 16³ section 用 4–6 bit/格（**93% 的 section 只需 4 bit**，因为单节内不同方块状态 ≤16 种），比按 `BlockState` 数组存（8 字节/格）省 16–32 倍；
-- 释放：`/voidprint reload` 立即 `clearCache()`，并回报 `was N/M resident`；
-- 实测（`gradlew memoryReport`）：正常堆下 8 份全在，GC 后 `resident=8/8`、堆 44 MB；
-  加 `-Psoft`（`-XX:SoftRefLRUPolicyMSPerMB=0`）模拟内存压力后 `resident=0/8`、堆回落到 13 MB，
-  说明软缓存**确实可被回收**，不是隐性泄漏；
-- 成型过程的额外开销是**有界**的，不随建筑体积线性增长：
-  `pendingChanges` 超过 64 个 section 就立刻刷包（每节 ≤4096 个 short），区块票据最多 = 占地区块列数（万物成灰 1296 个 long）；
-- 真正吃内存的是**成型时被加载的区块本身**：563×563 的建筑要拉 1296 个区块列（空域里因为 section 大多是空气会小很多；普通地形世界每列几百 KB 量级）。
-  所以服务端建议 `-Xmx`：小服 2G 够用；要一次成型 300 万格以上、又建在有地形的维度，建议 3–4G。
+也就是说：**常驻 = 0 MB（只剩几 KB 头部），峰值 = 成型时那一份蓝图 ≈6 MB**，成型结束、作业对象释放后即可被 GC 回收。
 
-自测命令：`gradlew.bat memoryReport`（缓存模式，看"八座全用过"的常驻）、
-`gradlew.bat memoryReport -Ppeek=true`（只读模式，看"刚启动"的常驻）。
+- v2 格式把头部（id/名称/尺寸/锚点/方块数/调色板规模）放在 deflate 流之前，读头部不解压 section：
+  `magic "VBP2" | u16 version | u32 headerLength | header | deflate(负载)`；v1 旧文件仍可读（降级为完整读取）。
+- `/voidprint reload` 清掉头部缓存并回报数量；section 数据本来就不缓存。
+- 成型过程中的额外内存有界：`pendingChanges` 超过 64 个 section 立刻刷包（每节 ≤4096 个 short），
+  区块票据上限 = 占地区块列数（万物成灰 1296 个 `long`）。
+- 真正吃内存的是**成型时被加载的区块本身**：563×563 要拉 1296 个区块列。空域维度里很小；
+  实心地形世界每列几百 KB 量级。服务端建议 `-Xmx`：小服 2 GB，300 万格以上 + 实心地形维度 3–4 GB。
+
+自测：`gradlew memoryReport`（完整读入路径）、`gradlew memoryReport -Ppeek=true`（只读头部路径）。
 
 ## 性能
 

@@ -79,7 +79,7 @@ public final class PlacementBenchmark {
         int rotation = Integer.parseInt(CONFIG.getOrDefault("rotation", "0"));
         level = server.overworld();
         BlockPos anchorPos = new BlockPos(anchor[0], anchor[1], anchor[2]);
-        BlueprintTransform transform = new BlueprintTransform(anchor[0], anchor[1], anchor[2], rotation, blueprint);
+        BlueprintTransform transform = new BlueprintTransform(anchor[0], anchor[1], anchor[2], rotation, blueprint.header());
         job = new PlacementJob(level, blueprint, anchorPos, rotation & 3,
                 transform, new UUID(0L, 1L), "benchmark");
         enabled = true;
