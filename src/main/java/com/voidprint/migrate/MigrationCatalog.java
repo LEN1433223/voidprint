@@ -23,7 +23,10 @@ public final class MigrationCatalog {
             // 长明守火仪式
             new Migration.Spec("aureate", "/materials/aureate.tsv", null, null),
             // 刻咒仪式（天顶仪冕；含 ritual:sanctum 空域维度）
-            new Migration.Spec("ritual", "/materials/ritual.tsv", null, null)
+            new Migration.Spec("ritual", "/materials/ritual.tsv", null, null),
+            // 魔法竞技场（霜曜圣环 Frostlight Aureole；原模组带独立创造页 itemGroup.aureole.materials）
+            new Migration.Spec("aureole", "/materials/aureole.tsv",
+                    "itemGroup.aureole.materials", "luminous_heart")
     );
 
     private MigrationCatalog() {

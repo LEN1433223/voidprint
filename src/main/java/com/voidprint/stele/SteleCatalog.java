@@ -26,7 +26,9 @@ public final class SteleCatalog {
             // 魔渊仪式（存档「魔渊塔」提取）
             new SteleSpec("abyss_stele", "abyss_tower", 10),
             // 刻咒仪式（「天顶仪冕」存档提取，ritual 模组方块已迁移）
-            new SteleSpec("curse_stele", "zenith_crown", 12)
+            new SteleSpec("curse_stele", "zenith_crown", 12),
+            // 魔法竞技场（「霜曜圣环」存档 → structure nbt → 蓝图；aureole 模组方块已迁移）
+            new SteleSpec("arena_stele", "frostlight_arena", 12)
     );
 
     private SteleCatalog() {

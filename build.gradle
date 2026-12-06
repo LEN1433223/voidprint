@@ -124,6 +124,46 @@ tasks.register('memoryReport', JavaExec) {
     }
 }
 
+// Anvil 存档 → 原版 structure .nbt（-Psave=<> [-Pclip=..] -Pid=<> [-Pout=..]）
+tasks.register('anvilToStructure', JavaExec) {
+    group = 'voidprint'
+    description = 'Export a building from an Anvil world into a vanilla structure .nbt file.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass.set('com.voidprint.tools.AnvilToStructure')
+    jvmArgs '-Xmx2G', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Dfile.encoding=UTF-8'
+    doFirst {
+        def props = project.properties
+        if (!props.get('save')) {
+            throw new GradleException('missing -Psave=<world dir or zip>')
+        }
+        args = ['--save', props.get('save'),
+                '--id', props.get('id', 'structure'),
+                '--out', props.get('out', file('build/tmp/structure.nbt').absolutePath)]
+        if (props.get('clip')) {
+            args += ['--clip', props.get('clip')]
+        }
+    }
+}
+
+// 原版 structure .nbt → 石碑蓝图 .bp（-Pin=<> -Pid=<> [-Pname=..]）
+tasks.register('structureToBlueprint', JavaExec) {
+    group = 'voidprint'
+    description = 'Convert a vanilla structure .nbt into a Voidprint .bp blueprint.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass.set('com.voidprint.tools.StructureToBlueprint')
+    jvmArgs '-Xmx2G', '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Dfile.encoding=UTF-8'
+    doFirst {
+        def props = project.properties
+        if (!props.get('in') || !props.get('id')) {
+            throw new GradleException('missing -Pin=<structure.nbt> -Pid=<blueprint id>')
+        }
+        args = ['--in', props.get('in'),
+                '--id', props.get('id'),
+                '--name', props.get('bpname', props.get('id')),
+                '--out', props.get('out', file('src/main/resources/data/voidprint/blueprints').absolutePath)]
+    }
+}
+
 // 蓝图正面剖面：看每层中列的最外层实心格（用于挑选镶嵌位置）
 tasks.register('scanBlueprint', JavaExec) {
     group = 'voidprint'

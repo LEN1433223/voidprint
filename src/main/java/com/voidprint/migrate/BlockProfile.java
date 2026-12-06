@@ -27,7 +27,14 @@ public enum BlockProfile {
     MOON_PORCELAIN(1.75F, 6.0F, false, -1, -1, true, null),
     AUREATE(1.5F, 6.0F, false, 1, -1, true, null),
     /** 天顶仪冕（{@code ritual}）：{@code mapColor(TERRACOTTA_WHITE).strength(1.3F, 6F)} + 始终设置光照。 */
-    RITUAL(1.3F, 6.0F, false, -1, -1, true, MapColor.TERRACOTTA_WHITE);
+    RITUAL(1.3F, 6.0F, false, -1, -1, true, MapColor.TERRACOTTA_WHITE),
+    /** 霜曜圣环（{@code aureole} 竞技场）不发光材料：{@code mapColor(QUARTZ).strength(1.75F, 6F)} + STONE 音效。 */
+    AUREOLE_ARENA(1.75F, 6.0F, false, -1, -1, true, MapColor.QUARTZ),
+    /**
+     * 霜曜圣环发光材料（11 种）：原模组 {@code mapColor(ICE)} + {@code SoundType.AMETHYST} + 始终设置光照；
+     * 发光效果来自模型里的 {@code neoforge_data.block_light}，属性侧与源码一致（不自发光）。
+     */
+    AUREOLE_ARENA_LIT(1.75F, 6.0F, false, 1, -1, true, MapColor.ICE);
 
     private final float destroyTime;
     private final float explosionResistance;

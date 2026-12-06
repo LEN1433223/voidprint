@@ -14,7 +14,8 @@ NeoForge 1.21.1 大型建筑蓝图模组：**仪式石碑**右击打开面板，
 | 苦艾浸渍仪式石碑 `porcelain_stele` | `moon_porcelain` | 279×370×133 | 1,543,937 |
 | 长明守火仪式石碑 `aurea_stele` | `aurea` | 231×384×228 | 1,392,119 |
 | 魔渊仪式石碑 `abyss_stele` | `abyss_tower`（魔渊塔 · 魔渊仪式） | 256×222×280 | 580,066 |
-| 刻咒仪式石碑 `curse_stele` | `zenith_crown`（天顶仪冕 · 刻咒仪式） | 333×413×321 | 1,735,076 |
+| 刻咒仪式石碑 `curse_stele` | `zenith_crown`（天顶仪冕 · 刻咒仪式） | 333×413×321 | 1,735,085 |
+| 竞技石碑 `arena_stele` | `frostlight_arena`（霜曜圣环 · 魔法竞技场） | 575×314×511 | 4,557,108 |
 
 本仓库同时**内置迁移了 7 个命名空间的建筑方块**（共 272 个），原存档可以只装本模组直接打开：
 
@@ -27,6 +28,7 @@ NeoForge 1.21.1 大型建筑蓝图模组：**仪式石碑**右击打开面板，
 | `moonporcelain` | 28 | `MOON_PORCELAIN` | 苦艾浸渍 |
 | `aureate` | 52 | `AUREATE`（亮块 AMETHYST） | 长明守火 |
 | `ritual` | 18 | `RITUAL`（mapColor TERRACOTTA_WHITE，柱状/透明两种方块类） | 刻咒仪式 |
+| `aureole`（霜曜） | 35 | `AUREOLE_ARENA` / `AUREOLE_ARENA_LIT`（QUARTZ / ICE，发光材料 AMETHYST 音效） | 魔法竞技场 |
 
 逐项清单与属性对照见 [docs/BUILDINGS.md](docs/BUILDINGS.md)，新增石碑的完整流程见
 [docs/ADDING_A_STELE.md](docs/ADDING_A_STELE.md)。
@@ -178,7 +180,7 @@ NeoForge 1.21.1 大型建筑蓝图模组：**仪式石碑**右击打开面板，
 | **统一入口**（`SteleRegistry`） | "是不是石碑 / 绑定哪份蓝图"只有这一个判断入口，杜绝再出现"只认某座石碑"导致的静默失败 |
 | **启动自检** | 服务端启动逐条打印 `stele → blueprint → dims → status=OK/MISSING`；`/voidprint steles` 可随时复看 |
 | **面板反馈** | 蓝图缺失时底行红字 + 两个按钮禁用并带 tooltip；成型被拒会回具体原因，不再静默 |
-| **构建期校验**（`verifySteles`） | 八座石碑 + 七个迁移命名空间（254 个方块）+ 3 枚核心 + 7 种仪式之石的 方块状态→模型→贴图 链路、双语语言、蓝图、落点包围盒逐条断言，缺一样就构建失败 |
+| **构建期校验**（`verifySteles`） | 九座石碑 + 八个迁移命名空间（289 个方块）+ 3 枚核心 + 7 种仪式之石的 方块状态→模型→贴图 链路、双语语言、蓝图、落点包围盒逐条断言，缺一样就构建失败 |
 | **客户端资源自检**（`ClientAssetCheck`） | 进世界后逐命名空间检查 blockstate/model/texture 是否真的在客户端资源里，日志一行点名缺失项（定位"物品正常、放下紫黑"） |
 | **调色板预检** | 成型前校验蓝图里每个方块状态都已注册，缺一个就拒绝并列出 id，不会默默填空气 |
 | **破坏石碑即取消** | 拆除石碑会取消它发起的建造并释放占位 |
@@ -198,6 +200,7 @@ v2 在 deflate 流之前放了**明文头部**（`id/name/size/anchor/blocks/pal
 | `aurea` | 231×384×228 | 1,392,119 | 1,305 | 51 | 0.35 MiB |
 | `abyss_tower` | 256×222×280 | 580,066 | 990 | 91 | 0.14 MiB |
 | `zenith_crown` | 333×413×321 | 1,735,076 | 1,935 | 27 | 0.21 MiB |
+| `frostlight_arena` | 575×314×511 | 4,557,108 | 3,231 | 36 | 0.46 MiB |
 
 稀疏 16³ section + 每节独立调色板（大多 section 只需 4 bit/格），整份文件 deflate 后再存。
 格式与读写实现在 `com.voidprint.blueprint`（纯 Java，可脱离游戏运行）。
@@ -235,6 +238,8 @@ gradlew.bat verifyCore        :: 蓝图格式往返 / 四向旋转 / 锚点 / �
 gradlew.bat verifySteles      :: 八座石碑的资源 / 模型贴图 / 双语语言 / 蓝图 / 落点包围盒
 gradlew.bat probeBlueprint    :: 每座石碑的蓝图尺寸与四向落点包围盒
 gradlew.bat probeSave -Psave="<存档目录或 zip>"   :: 不开游戏统计方块分布与包围盒（判断建筑范围）
+gradlew.bat anvilToStructure  -Psave=<...> -Pid=<id> [-Pclip=x1,y1,z1,x2,y2,z2] [-Pout=...]
+gradlew.bat structureToBlueprint -Pin=<structure.nbt> -Pid=<蓝图 id> [-Pbpname="显示名"]
 ```
 
 探针支持过滤：

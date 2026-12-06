@@ -97,3 +97,31 @@
 - 生成命令：`gradlew inlayStone -Pbp=lilac_sanctum -Pstone=recall_stone -Pside=back -Py=176`；
 - 背面没有空气缝（直接替换封印盘上的实心格），因此不需要 `-Pseal`；
 - 正面不再有回名石，`inlayStone -Pall=true` 的 PLAN 也已移除这一项，避免重放时又嵌回正面。
+
+## 魔法竞技场（霜曜圣环 · Frostlight Aureole）
+
+| 项目 | 内容 |
+|---|---|
+| 石碑 | `voidprint:arena_stele`（竞技石碑，光照 12） |
+| 蓝图 | `frostlight_arena` —「霜曜圣环 · 魔法竞技场」 |
+| 尺寸 / 方块数 | 575×314×511（X×Y×Z） / 4,557,108 |
+| 来源 | `Frostlight-Aureole-World.zip`（空域世界，无地形）；实测 613 区块、包围盒 X=-287..287 / Y=-8..305 / Z=-257..253 |
+| 方块来源 | 原模组 `aureole`（NeoForge 1.21.1，modId 与旧「律条造物」相同但方块集合完全不同）：35 个方块已迁移 |
+| 提取方式 | `anvilToStructure`（Anvil → 原版 structure `.nbt`，10.03 MiB）→ `structureToBlueprint`（`.nbt` → `.bp`，0.46 MiB） |
+
+### 迁移要点（来自 jar 内 `studio.aureole.Aureole` / `MaterialCatalog` 的字节码）
+
+- 属性链：`Properties.of().mapColor(light>0 ? MapColor.ICE : MapColor.QUARTZ).strength(1.75F, 6.0F)
+  .sound(light>0 ? SoundType.AMETHYST : SoundType.STONE).lightLevel(state -> light)`；
+- **全部是普通 `Block`**（字节码里 `new Block(properties)`），没有柱状/透明类，blockstates 都是单变体 `""`；
+- 35 种材料的亮度：`lancet_blue` 4、`lancet_cerulean` 7、`lancet_ice` 11、`luminous_rib` 14、
+  `luminous_heart` 15、`crystal_deep` 6、`crystal_azure` 11、`crystal_cyan` 14、`crystal_pearl` 15、
+  `dedication` 4、`opal_paving` 2，其余 24 种为 0；
+- **发光表现完全来自模型**：11 种发光材料的模型里每个面都带
+  `neoforge_data: {block_light: N, sky_light: N, ambient_occlusion: false}`，并且 `ambientocclusion: false`、
+  `shade: false`；模型（含 3 段式柱头/托石/浮雕）与 70 张贴图（`*_side` + `*_end`）1:1 复制，未改动；
+- 原模组自带独立创造页 `itemGroup.aureole.materials`（icon = 第 25 项 `luminous_heart`），迁移时一并复刻。
+
+### 放置提示
+
+高 314 格：主世界在 y≈64 地面立碑，顶部落在 y≈377，余量充足；占地 575×511 = 1152 个区块列，低于 4096 上限。

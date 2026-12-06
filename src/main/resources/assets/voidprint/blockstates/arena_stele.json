@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "voidprint:block/arena_stele" },
+    "facing=east": { "model": "voidprint:block/arena_stele", "y": 90 },
+    "facing=south": { "model": "voidprint:block/arena_stele", "y": 180 },
+    "facing=west": { "model": "voidprint:block/arena_stele", "y": 270 }
+  }
+}

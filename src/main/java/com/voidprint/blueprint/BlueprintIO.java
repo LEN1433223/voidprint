@@ -176,21 +176,29 @@ public final class BlueprintIO {
         if (!v2 && version != 1) {
             throw new IOException("unsupported blueprint version " + version);
         }
+        BlueprintHeader header = null;
         if (v2) {
             int headerLength = head.readInt();
             if (headerLength <= 0 || headerLength > 64 * 1024) {
                 throw new IOException("invalid blueprint header length " + headerLength);
             }
-            if (head.readNBytes(headerLength).length != headerLength) {
+            byte[] headerBytes = head.readNBytes(headerLength);
+            if (headerBytes.length != headerLength) {
                 throw new IOException("truncated blueprint header");
             }
+            header = parseHeader(new String(headerBytes, StandardCharsets.UTF_8));
         }
 
         InflaterInputStream inflate = new InflaterInputStream(buffered, new java.util.zip.Inflater(), 64 * 1024);
         DataInputStream in = new DataInputStream(inflate);
 
+        // v2 的 id / 显示名以明文头部为准（重命名只需改头部，不必解压重写负载）
         String id = in.readUTF();
         String displayName = in.readUTF();
+        if (header != null) {
+            id = header.id();
+            displayName = header.displayName();
+        }
         int sizeX = in.readInt();
         int sizeY = in.readInt();
         int sizeZ = in.readInt();

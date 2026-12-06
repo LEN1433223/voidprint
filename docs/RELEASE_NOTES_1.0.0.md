@@ -21,6 +21,7 @@ Minecraft **1.21.1** · NeoForge **21.1.249** · Java **21**
 | 长明守火仪式石碑 | `aurea_stele` | `aurea` 长明守火 | 231×384×228 | 1,392,128 | 8 |
 | 魔渊仪式石碑 | `abyss_stele` | `abyss_tower` 魔渊塔 | 256×222×280 | 580,066 | 10 |
 | 刻咒仪式石碑 | `curse_stele` | `zenith_crown` 天顶仪冕 | 333×413×321 | 1,735,085 | 12 |
+| 竞技石碑 | `arena_stele` | `frostlight_arena` 霜曜圣环 | 575×314×511 | 4,557,108 | 12 |
 
 ### 魔能核心（3 枚，不可破坏）
 
