@@ -55,6 +55,10 @@ NeoForge 1.21.1 大型建筑蓝图模组：**仪式石碑**右击打开面板，
 
 ![三枚魔能核心的 12 帧动画](docs/cores.png)
 
+## 交接 / 接手开发
+
+完整交接文档见 `docs/HANDOFF.md`（架构地图、标准作业流程、已知坑、当前内容清单），AI 协作的硬规则摘要见仓库根目录 `AGENTS.md`。
+
 ## 快速开始
 
 1. 构建：`gradlew.bat build` → `build/libs/voidprint-0.1.1.jar`，放进 `mods/`（客户端 + 服务端）。
